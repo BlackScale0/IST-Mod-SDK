@@ -2,7 +2,7 @@
   <img src="logo.jpg" alt="Grand Theft Idiots" width="640">
 </p>
 
-<h1 align="center">Mod SDK</h1>
+<h1 align="center">Grand Theft Idiots - Mod SDK</h1>
 
 <p align="center">
   <b>A chaotic free-for-all heist game where you backstab your friends for the biggest payout.</b><br>
@@ -32,6 +32,11 @@ There are two different things you can make for this game, and they work differe
 | **Custom maps** | Data. No code, ever. | AssetBundle + JSON | Section 8 |
 
 If you only want to build a map, skip straight to section 8.
+
+<p align="center">
+  <b>⚠️ Demo Compatibility ⚠️</b><br>
+  The Grand Theft Idiots Demo is not compatible with the Mod SDK.
+</p>
 
 ---
 
@@ -276,6 +281,7 @@ To publish on Thunderstore, package that folder as normal. No DLL, and no depend
 
 <br>
 
+* The mod sdk is not compatible with the Grand Theft Idiots Demo
 * Ensure mods match the game version.
 * Check `BepInEx/LogOutput.log` for errors.
 * Some mods require dependencies, which mod managers handle automatically.
