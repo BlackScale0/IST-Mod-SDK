@@ -62,6 +62,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Assets\GTI\Scripts\Editor\RagdollCreatorWindow.cs" />
+    <Compile Include="Assets\GTI\Scripts\Editor\DummyPrefabBuilder.cs" />
     <Compile Include="Assets\GTI\Scripts\Editor\MapExporter.cs" />
   </ItemGroup>
   <ItemGroup>

@@ -8,9 +8,9 @@
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
 
     <!-- Update these paths to match your local install. -->
-    <ManagedDir>C:\Users\Josh\Desktop\IST\Idiots Stealing Things_Data\Managed</ManagedDir>
-    <BepInExCoreDir>C:\Users\Josh\Desktop\IST\BepInEx\core</BepInExCoreDir>
-    <PluginsDir>C:\Users\Josh\Desktop\IST\BepInEx\plugins</PluginsDir>
+    <ManagedDir>C:\Program Files (x86)\Steam\steamapps\common\Grand Theft Idiots\Grand Theft Idiots_Data\Managed</ManagedDir>
+    <BepInExCoreDir>C:\Program Files (x86)\Steam\steamapps\common\Grand Theft Idiots\BepInEx\core</BepInExCoreDir>
+    <PluginsDir>C:\Program Files (x86)\Steam\steamapps\common\Grand Theft Idiots\BepInEx\plugins</PluginsDir>
   </PropertyGroup>
 
   <ItemGroup>
@@ -24,6 +24,11 @@
     </Reference>
     <Reference Include="BepInEx.Unity.Common">
       <HintPath>$(BepInExCoreDir)\BepInEx.Unity.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Harmony (HarmonyX) ships with BepInEx. Used for AccessTools to reach private fields. -->
+    <Reference Include="0Harmony">
+      <HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine">
@@ -51,7 +56,13 @@
       Game and networking assemblies. Private=false means they are NOT bundled into
       your mod's output DLL. The game already has them; bundling would cause conflicts.
     -->
-    <Reference Include="Assembly-CSharp">
+    <!--
+      Publicize="true" makes every private/internal member of Assembly-CSharp readable and writable
+      from your code at compile time (done by the BepInEx.AssemblyPublicizer.MSBuild package below).
+      Without it you can only see what the game marked public, and a field like
+      PlayerController._walkSpeed would not compile. It changes nothing in the game itself.
+    -->
+    <Reference Include="Assembly-CSharp" Publicize="true">
       <HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
@@ -59,6 +70,10 @@
       <HintPath>$(ManagedDir)\Mirror.dll</HintPath>
       <Private>false</Private>
     </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" />
   </ItemGroup>
 
   <!-- Copies the built DLL straight into the plugins folder after each build. -->

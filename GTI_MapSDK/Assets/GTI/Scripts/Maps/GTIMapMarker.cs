@@ -17,6 +17,9 @@ public class GTIMapMarker : MonoBehaviour
         DetentionChair = 5,   // Dummy_DetainedChair — chair a cop sits an arrested player in.
         FireAlarm = 6,        // Dummy_FireAlarm  — pull switch that triggers the mall fire alarm.
         GarbageBin = 7,       // Dummy_GarbageBin — hideable dumpster (small or large, see binType).
+        StoreAlarm = 8,       // Dummy_StoreAlarm — anti-theft scanner gate for a shop doorway.
+        CardboardBox = 9,     // Dummy_CardboardBox — carryable box that smashes into loot when thrown.
+        CardboardPallet = 10, // Dummy_CardboardPallet — pallet of boxes, a two-player haul.
     }
 
     /// <summary>Which dumpster prefab a <see cref="Kind.GarbageBin"/> marker becomes.</summary>
@@ -37,6 +40,17 @@ public class GTIMapMarker : MonoBehaviour
         Pocket = 1 << 0, // Small pocketable items.
         Carry = 1 << 1,  // Two-handed carry items.
         Haul = 1 << 2,   // Large two-player haul items.
+    }
+
+    /// <summary>Which cardboard box a <see cref="Kind.CardboardBox"/> marker becomes. The four real
+    /// boxes are different sizes, so the dummy changes shape to match the one you pick.</summary>
+    public enum BoxVariant
+    {
+        Random = 0,    // One of the four, chosen when the round starts.
+        LargeFlat = 1, // 1.27 x 0.81 m, lies flat, 0.26 m tall.
+        Medium = 2,    // About 0.58 x 0.59 m and 0.56 m tall.
+        Wide = 3,      // 0.84 x 0.38 m, 0.60 m tall.
+        SmallFlat = 4, // 0.72 x 0.47 m, 0.32 m tall.
     }
 
     public const LootSizeMask AllLootSizes = LootSizeMask.Pocket | LootSizeMask.Carry | LootSizeMask.Haul;
@@ -60,7 +74,60 @@ public class GTIMapMarker : MonoBehaviour
     [Tooltip("Small = one-player dumpster (a newcomer evicts the occupant). Large = unlimited capacity.")]
     public BinType binType = BinType.Small;
 
+    [Header("Cardboard Box")]
+    [Tooltip("Which of the four real cardboard boxes this becomes, or Random. The dummy changes shape to match. " +
+             "The box is dropped so it rests flat on whatever is under the marker.")]
+    public BoxVariant boxVariant = BoxVariant.Random;
+
 #if UNITY_EDITOR
+    // The GarbageBin dummy carries both dumpster shapes as children named Visual_Small and
+    // Visual_Large. Show the one that matches Bin Type, so the dummy is the size the real bin will be.
+    // Editor only, and children may be absent (older dummies), in which case nothing happens.
+    private void OnValidate()
+    {
+        if (kind != Kind.GarbageBin && kind != Kind.CardboardBox) return;
+        // Not safe to change the hierarchy from inside OnValidate; do it on the next editor tick.
+        EditorApplication.delayCall += ApplyVariantVisual;
+    }
+
+    /// <summary>
+    /// The way the real object faces, which is what the gizmo arrow shows. The game places every real
+    /// object with exactly this marker's rotation, so nothing is flipped at runtime. Most things face
+    /// along the marker's +Z (the blue axis), but two of the real prefabs were modelled the other way:
+    /// a fire alarm's handle faces -Z and a dumpster's lids hinge at +Z, so its open front is -Z.
+    /// The arrow for those two points out of the wall, the same as the dummy's visible front.
+    /// </summary>
+    private Vector3 FrontDirection =>
+        (kind == Kind.FireAlarm || kind == Kind.GarbageBin) ? -transform.forward : transform.forward;
+
+    // Dummies with more than one shape carry one child per shape, and exactly one is shown: the
+    // bins as Visual_Small / Visual_Large, the cardboard box as Visual_Random and Visual_1 to 4.
+    private void ApplyVariantVisual()
+    {
+        if (this == null || Application.isPlaying) return;
+
+        if (kind == Kind.GarbageBin)
+        {
+            ShowOnly(binType == BinType.Large ? "Visual_Large" : "Visual_Small", "Visual_Small", "Visual_Large");
+        }
+        else if (kind == Kind.CardboardBox)
+        {
+            string show = boxVariant == BoxVariant.Random ? "Visual_Random" : "Visual_" + (int)boxVariant;
+            ShowOnly(show, "Visual_Random", "Visual_1", "Visual_2", "Visual_3", "Visual_4");
+        }
+    }
+
+    private void ShowOnly(string show, params string[] all)
+    {
+        foreach (string childName in all)
+        {
+            Transform child = transform.Find(childName);
+            if (child == null) continue;
+            bool want = childName == show;
+            if (child.gameObject.activeSelf != want) child.gameObject.SetActive(want);
+        }
+    }
+
     private static readonly Color[] KindColors =
     {
         new Color(1.00f, 0.40f, 0.75f, 1f), // PlayerSpawn (Pink)
@@ -71,6 +138,9 @@ public class GTIMapMarker : MonoBehaviour
         new Color(0.95f, 0.85f, 0.20f, 1f), // DetentionChair (Yellow)
         new Color(1.00f, 0.55f, 0.10f, 1f), // FireAlarm (Orange)
         new Color(0.60f, 0.45f, 0.30f, 1f), // GarbageBin (Brown)
+        new Color(0.65f, 0.40f, 0.95f, 1f), // StoreAlarm (Violet)
+        new Color(0.80f, 0.60f, 0.35f, 1f), // CardboardBox (Tan)
+        new Color(0.80f, 0.60f, 0.35f, 1f), // CardboardPallet (Tan)
     };
 
     private void OnDrawGizmos()
@@ -78,7 +148,7 @@ public class GTIMapMarker : MonoBehaviour
         Color c = KindColors[(int)kind];
         Gizmos.color = c;
         Gizmos.DrawSphere(transform.position, 0.12f);
-        DrawArrow(transform.position, transform.forward, 0.6f);
+        DrawArrow(transform.position, FrontDirection, 0.6f);
 
         if (kind == Kind.SecurityCamera)
         {
@@ -95,6 +165,7 @@ public class GTIMapMarker : MonoBehaviour
         Handles.color = Color.white;
         string label = $"GTI {kind}";
         if (kind == Kind.GarbageBin) label += $" ({binType})";
+        else if (kind == Kind.CardboardBox) label += $" ({boxVariant})";
         else if (kind == Kind.LootSpawn) label += $" ({LootSizesLabel()})";
         Handles.Label(transform.position + Vector3.up * 0.3f, label, EditorStyles.boldLabel);
     }

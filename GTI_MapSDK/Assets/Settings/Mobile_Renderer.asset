@@ -24,9 +24,8 @@ MonoBehaviour:
     probeSamplingDebugMesh: {fileID: 0}
     probeSamplingDebugTexture: {fileID: 0}
     probeVolumeBlendStatesCS: {fileID: 0}
-  m_RendererFeatures:
-  - {fileID: 1238683656372922419}
-  m_RendererFeatureMap: 33a830ff38b03011
+  m_RendererFeatures: []
+  m_RendererFeatureMap:
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
@@ -55,18 +54,3 @@ MonoBehaviour:
   m_DepthTextureFormat: 0
   m_AccurateGbufferNormals: 0
   m_IntermediateTextureMode: 0
---- !u!114 &1238683656372922419
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 666099b8e6b001646998e2b66e9d2324, type: 3}
-  m_Name: MaceBlur
-  m_EditorClassIdentifier: Assembly-CSharp::MaceBlurRendererFeature
-  m_Active: 1
-  _blurShader: {fileID: 4800000, guid: 376577909f6ec9248a417541a170228d, type: 3}
-  _maxRadius: 0.006

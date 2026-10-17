@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -23,7 +24,8 @@ using UnityEditor;
 ///
 /// ZoneType controls how this zone is used:
 ///   Store    - Employee home zones and Customer browsing destinations.
-///   Exterior - Where Customers walk when their shopping timer expires before despawning.
+///   Exterior - Outside the mall: where fire-alarm evacuees gather and shoplifters escape to.
+///              (Customers used to walk here and despawn; they now stay for the whole round.)
 ///   Public   - Common areas such as hallways. Customers and police spawn at a random
 ///              point inside these. Place several to spread spawns across the map.
 ///
@@ -74,6 +76,11 @@ public class NpcZone : MonoBehaviour
     [SerializeField] private bool excludeFromReports = false;
     [Tooltip("Player-facing name of this store, used anywhere the game has to let a player pick one off a list (the phone's \"report a store\" page). Leave it empty and the zone object's own name is used as-is. Ignored on restricted zones, which always read as \"Restricted Area\" so nobody phoning one in has to know what staff call it.")]
     [SerializeField] private string displayName = "";
+    [Tooltip("Keep the points this zone hands out on the floor: on NavMesh, at the zone's own floor " +
+             "height, with room for a body. It is what stops NPCs spawning on shelves, counters and " +
+             "display tables, whose tops bake into the NavMesh like any other flat surface. Turn it " +
+             "off only for a zone that is deliberately not at floor level.")]
+    [SerializeField] private bool keepPointsOnTheFloor = true;
     [Tooltip("Store zones only. Hand-placed doorway boxes marking the ways out of the store. A player carrying or hauling an item who steps into one is treated as walking out with stolen goods.")]
     [SerializeField] private ExitBox[] storeExits;
 
@@ -126,7 +133,10 @@ public class NpcZone : MonoBehaviour
     /// calls its stockroom. Everything else uses the name set in the Inspector, falling back to
     /// whatever the zone object itself was called.
     /// </summary>
-    public string DisplayName => gameObject.name;
+    public string DisplayName =>
+        isRestrictedArea
+            ? "Restricted Area" /* the game localizes this; the Map SDK ships no localization */
+            : (string.IsNullOrWhiteSpace(displayName) ? gameObject.name : displayName);
 
     /// <summary>
     /// Stable identifier for this zone across the network. Zones are plain scene objects with no
@@ -190,6 +200,24 @@ public class NpcZone : MonoBehaviour
     }
 
     /// <summary>
+    /// <see cref="IsAnyRestrictedZone"/>, but only for a zone on the same floor as the point.
+    /// Zones are flat XZ shapes, so the plain test says the upstairs food court is "restricted"
+    /// because a staff room sits under it on the ground floor - which quietly took every chair up
+    /// there away from the shoppers. Used for the ambient seats / kiosks / tills and their spots,
+    /// trespass detection (NPC witnesses, security cameras) and the police restricted-sweep checks.
+    /// A fixed tolerance rather than the authored <see cref="size"/>.y on purpose: that height is
+    /// gizmo-only and loosely set (HeistMap's staff room is drawn 6m tall, i.e. up to the food
+    /// court floor). No restricted zone spans two storeys; a staff stairwell would need its own.
+    /// </summary>
+    public static bool IsAnyRestrictedZoneOnFloor(Vector3 position, float floorTolerance = DefaultFloorTolerance)
+    {
+        foreach (NpcZone zone in _registry)
+            if (zone.isRestrictedArea && zone.ContainsOnFloor(position, floorTolerance))
+                return true;
+        return false;
+    }
+
+    /// <summary>
     /// Returns every zone marked isRestrictedArea (any ZoneType). Security officers use this to
     /// pick a staff-only area to do the rounds of; ordinary customers filter these out of their
     /// shopping and exit destinations so they never wander into a restricted area on their own.
@@ -221,9 +249,54 @@ public class NpcZone : MonoBehaviour
     }
 
     /// <summary>
-    /// True if the world position is inside the main region of any Store zone. Used to tell
-    /// whether a player carrying loot is still shopping (inside a store) or out in the open.
+    /// <see cref="IsAtStoreExit"/>, but only when the point is on this store's own floor, so an
+    /// upstairs walkway over a ground-floor shop's doorway is not "walking out of the shop".
     /// </summary>
+    public bool IsAtStoreExitOnFloor(Vector3 worldPoint, float floorTolerance = DefaultFloorTolerance)
+    {
+        return IsAtStoreExit(worldPoint) && Mathf.Abs(FloorY - worldPoint.y) < floorTolerance;
+    }
+
+    /// <summary>
+    /// True if a body standing at the position is inside the main region of a Store zone on the
+    /// same floor. Used to tell whether a player carrying loot is still shopping (inside a store)
+    /// or out in the open. Floor-matched because zones are flat: without it the upstairs food court
+    /// counts as "inside" whichever shop sits under it. Pass feet (or a floor point), not a head
+    /// or a zone centre from another storey.
+    /// </summary>
+    public static bool IsInsideAnyStoreOnFloor(Vector3 position, float floorTolerance = DefaultFloorTolerance)
+    {
+        return StoreZoneOnFloorAt(position, floorTolerance) != null;
+    }
+
+    /// <summary>
+    /// The Store zone a body standing at the position is inside, on its own floor, or null. Used by
+    /// police to notice they have wandered into a shop, by the anon-tip system to name the shop a
+    /// caller saw someone in, and by door scanners to find the store they guard.
+    /// </summary>
+    public static NpcZone StoreZoneOnFloorAt(Vector3 position, float floorTolerance = DefaultFloorTolerance)
+    {
+        foreach (NpcZone zone in _registry)
+            if (zone.zoneType == ZoneType.Store && zone.ContainsOnFloor(position, floorTolerance))
+                return zone;
+        return null;
+    }
+
+    /// <summary>
+    /// The Store zone whose exit box contains a body standing at the position, on the store's own
+    /// floor, or null. Used to detect a player walking loot out of a store.
+    /// </summary>
+    public static NpcZone StoreExitOnFloorAt(Vector3 position, float floorTolerance = DefaultFloorTolerance)
+    {
+        foreach (NpcZone zone in _registry)
+            if (zone.zoneType == ZoneType.Store && zone.IsAtStoreExitOnFloor(position, floorTolerance))
+                return zone;
+        return null;
+    }
+
+    // The flat versions. Kept for anything outside the game code (mods) that already calls them;
+    // every in-game caller passes a body position and uses the OnFloor variants above.
+    [System.Obsolete("Floor-blind: answers for the shop downstairs too. Use IsInsideAnyStoreOnFloor.")]
     public static bool IsInsideAnyStore(Vector3 position)
     {
         foreach (NpcZone zone in _registry)
@@ -232,11 +305,7 @@ public class NpcZone : MonoBehaviour
         return false;
     }
 
-    /// <summary>
-    /// Returns the Store zone whose region contains the position, or null if the position is
-    /// not inside any store. Used by police to detect when they have wandered into a shop so they
-    /// can do a short walkthrough before resuming patrol.
-    /// </summary>
+    [System.Obsolete("Floor-blind: answers for the shop downstairs too. Use StoreZoneOnFloorAt.")]
     public static NpcZone StoreZoneAt(Vector3 position)
     {
         foreach (NpcZone zone in _registry)
@@ -245,10 +314,7 @@ public class NpcZone : MonoBehaviour
         return null;
     }
 
-    /// <summary>
-    /// Returns the Store zone whose exit box contains the position, or null if the position
-    /// is not in any store exit. Used to detect a player walking loot out of a store.
-    /// </summary>
+    [System.Obsolete("Floor-blind: answers for the shop downstairs too. Use StoreExitOnFloorAt.")]
     public static NpcZone StoreExitAt(Vector3 position)
     {
         foreach (NpcZone zone in _registry)
@@ -257,8 +323,40 @@ public class NpcZone : MonoBehaviour
         return null;
     }
 
-    /// <summary>A random point on the floor somewhere inside the zone (box or traced outline).</summary>
+    /// <summary>
+    /// A random point on the FLOOR somewhere inside the zone (box or traced outline): somewhere a
+    /// body can stand, and somewhere it can be seen standing.
+    ///
+    /// The raw shape is not enough on its own. A zone is a flat region on the XZ plane and knows
+    /// nothing about what has been put inside it, so a point rolled straight out of it lands on
+    /// shelves, counters and display tables as happily as on the floor - and the runtime NavMesh bake
+    /// makes that stick, because the top of a counter is a perfectly good walkable surface as far as
+    /// the builder is concerned. Spawn a shopper on one and they stand up there serving nobody.
+    ///
+    /// So every candidate is put through two tests. It has to sit on NavMesh at roughly the zone's
+    /// own floor height, which is what rules out the furniture tops (they are the better part of a
+    /// metre up), and it has to have room for a body, which is what rules out standing inside a rack.
+    /// A handful of rolls almost always finds one; if none does - most often because the zone is
+    /// being asked before this run's NavMesh has been baked - the raw point is returned exactly as it
+    /// always was, so nothing that relies on this degrades into nothing at all.
+    /// </summary>
     public Vector3 RandomPoint()
+    {
+        Vector3 raw = RandomRawPoint();
+        if (!keepPointsOnTheFloor) return raw;
+
+        for (int attempt = 0; attempt < FloorAttempts; attempt++)
+        {
+            Vector3 candidate = attempt == 0 ? raw : RandomRawPoint();
+            if (TryFloorPoint(candidate, out Vector3 onFloor)) return onFloor;
+        }
+
+        return raw;
+    }
+
+    /// <summary>The old behaviour: a point inside the shape, at the zone's own height, tested against
+    /// nothing. Still what every floor candidate starts as, and still the fallback.</summary>
+    private Vector3 RandomRawPoint()
     {
         if (!HasOutline)
         {
@@ -283,6 +381,88 @@ public class NpcZone : MonoBehaviour
         return transform.position + new Vector3(avg.x, 0f, avg.y);
     }
 
+    /// <summary>
+    /// Puts one candidate on the nearest standable floor, or refuses it.
+    ///
+    /// The NavMesh sample is taken AT the zone's own height, which does most of the work by itself:
+    /// the nearest mesh to a point level with the floor is the floor, not the counter top nine tenths
+    /// of a metre above it. The height test is there for the spot where the floor underneath has been
+    /// built out by whatever is standing on it and the counter really is the only mesh in reach.
+    /// </summary>
+    private bool TryFloorPoint(Vector3 candidate, out Vector3 onFloor)
+    {
+        onFloor = candidate;
+
+        if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, FloorSampleRadius, NavMesh.AllAreas))
+            return false;
+
+        float dy = hit.position.y - FloorHeight;
+        if (dy > FloorRise || dy < -FloorDrop) return false;
+
+        // Room for a body. A point can sit on honest floor and still be inside a clothing rack, under
+        // a shelf or halfway into a wall - the bake leaves walkable mesh under anything it can path
+        // beneath, and a spawn there puts a shopper inside the furniture rather than on top of it.
+        if (Physics.CheckSphere(hit.position + Vector3.up * BodyCheckHeight, BodyCheckRadius,
+                                FloorBlockers, QueryTriggerInteraction.Ignore))
+            return false;
+
+        onFloor = hit.position;
+        return true;
+    }
+
+    /// <summary>
+    /// The height of this zone's floor, worked out once off the NavMesh and cached.
+    ///
+    /// Measured rather than taken from the transform because nothing forces a zone to be dropped at
+    /// floor level - they are authored by dragging a gizmo around a room, and a zone sitting half a
+    /// metre high would otherwise quietly accept every counter in the shop. The LOWEST mesh found
+    /// across a spread of the zone is the floor: everything the height test needs to reject is, by
+    /// definition, above it. The transform's own height is the answer before there is a NavMesh to
+    /// ask, and is never cached in that case, so the first call after the bake measures properly.
+    /// </summary>
+    /// <summary>The height of this zone's floor, measured off the NavMesh (see FloorHeight). Zones are
+    /// flat XZ shapes, so this is what tells a shop on the ground floor apart from the food court
+    /// directly above it.</summary>
+    public float FloorY => FloorHeight;
+
+    private float FloorHeight
+    {
+        get
+        {
+            if (_floorHeightKnown) return _floorHeight;
+
+            float lowest = float.MaxValue;
+            for (int i = 0; i < FloorCalibrationSamples; i++)
+                if (NavMesh.SamplePosition(RandomRawPoint(), out NavMeshHit hit, FloorSampleRadius,
+                                           NavMesh.AllAreas))
+                    lowest = Mathf.Min(lowest, hit.position.y);
+
+            if (lowest == float.MaxValue) return transform.position.y;
+
+            _floorHeight = lowest;
+            _floorHeightKnown = true;
+            return _floorHeight;
+        }
+    }
+
+    // Floor filtering. Tuned to the shortest thing worth keeping a body off (a shop counter, about
+    // 0.9m) and the deepest step down a zone can honestly contain (a sunken aisle or the lip of a
+    // doorway, well under a metre).
+    private const int FloorAttempts = 6;
+    private const int FloorCalibrationSamples = 24;
+    private const float FloorSampleRadius = 2f;
+    private const float FloorRise = 0.55f;          // above the floor: anything more is furniture
+    private const float FloorDrop = 1.2f;           // below it: a step down is still the floor
+    private const float BodyCheckHeight = 0.95f;    // chest height on a standing NPC
+    private const float BodyCheckRadius = 0.32f;    // a shoulder's worth of room
+    // Default and Ground only. Players, items and other NPCs are all things a body may legitimately
+    // be standing next to, and a shopper refusing to spawn because another shopper is stood there is
+    // not the problem being solved.
+    private static readonly int FloorBlockers = (1 << 0) | (1 << 3);
+
+    private float _floorHeight;
+    private bool _floorHeightKnown;
+
     /// <summary>True if the world point is inside the zone (box or traced outline), on the XZ plane.</summary>
     public bool Contains(Vector3 worldPoint)
     {
@@ -290,6 +470,25 @@ public class NpcZone : MonoBehaviour
         if (!HasOutline)
             return Mathf.Abs(local.x) <= size.x * 0.5f && Mathf.Abs(local.z) <= size.z * 0.5f;
         return PointInPolygon(new Vector2(local.x, local.z));
+    }
+
+    /// <summary>
+    /// How far (either way) a body's feet may sit from a zone's <see cref="FloorY"/> and still count
+    /// as on that zone's floor. Well inside HeistMap's ~6m storey, loose enough for a jump, a ramp
+    /// or a raised shop platform. Deliberately not the authored <see cref="size"/>.y, which is
+    /// gizmo-only and loosely set.
+    /// </summary>
+    public const float DefaultFloorTolerance = 2.5f;
+
+    /// <summary>
+    /// <see cref="Contains"/> plus a floor match: the point must also sit within the tolerance of
+    /// this zone's NavMesh-measured floor. For body positions (feet) and floor points only. The XZ
+    /// test runs first, so <see cref="FloorY"/> is only asked of zones actually under the point
+    /// (it is uncached, and resamples, until the runtime NavMesh bake has happened).
+    /// </summary>
+    public bool ContainsOnFloor(Vector3 worldPoint, float floorTolerance = DefaultFloorTolerance)
+    {
+        return Contains(worldPoint) && Mathf.Abs(FloorY - worldPoint.y) < floorTolerance;
     }
 
     // --- Outline helpers ---------------------------------------------------------------------

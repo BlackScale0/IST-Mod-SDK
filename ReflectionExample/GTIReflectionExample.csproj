@@ -8,9 +8,9 @@
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
 
     <!-- Update these paths to match your local install. -->
-    <ManagedDir>C:\Users\Josh\Desktop\IST\Idiots Stealing Things_Data\Managed</ManagedDir>
-    <BepInExCoreDir>C:\Users\Josh\Desktop\IST\BepInEx\core</BepInExCoreDir>
-    <PluginsDir>C:\Users\Josh\Desktop\IST\BepInEx\plugins</PluginsDir>
+    <ManagedDir>C:\Program Files (x86)\Steam\steamapps\common\Grand Theft Idiots\Grand Theft Idiots_Data\Managed</ManagedDir>
+    <BepInExCoreDir>C:\Program Files (x86)\Steam\steamapps\common\Grand Theft Idiots\BepInEx\core</BepInExCoreDir>
+    <PluginsDir>C:\Program Files (x86)\Steam\steamapps\common\Grand Theft Idiots\BepInEx\plugins</PluginsDir>
   </PropertyGroup>
 
   <ItemGroup>

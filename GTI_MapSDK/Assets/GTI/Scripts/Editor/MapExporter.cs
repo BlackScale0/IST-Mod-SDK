@@ -333,6 +333,17 @@ public class MapExporter : EditorWindow
         "Unity.Burst",
     };
 
+    /// <summary>
+    /// Components Unity's own render pipeline adds by itself to every Light and Camera. They hold
+    /// plain settings (shadow bias, layers and so on), never behaviour, and a map author did not
+    /// put them there and cannot avoid them, so they are neither reported nor removed by the game.
+    /// </summary>
+    private static readonly HashSet<string> AllowedEngineTypes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "UnityEngine.Rendering.Universal.UniversalAdditionalLightData",
+        "UnityEngine.Rendering.Universal.UniversalAdditionalCameraData",
+    };
+
     private static readonly string[] DeniedAssemblyPrefixes =
     {
         "Unity.VisualScripting",
@@ -348,6 +359,8 @@ public class MapExporter : EditorWindow
             foreach (Component c in root.GetComponentsInChildren<Component>(true))
             {
                 if (c == null) continue; // missing script — harmless, arrives inert in-game
+                // The default camera and sun are tagged EditorOnly on export and never reach the game.
+                if (c.gameObject.CompareTag("EditorOnly")) continue;
                 Type type = c.GetType();
                 if (IsAllowed(type)) continue;
 
@@ -363,8 +376,10 @@ public class MapExporter : EditorWindow
         }
 
         var sb = new StringBuilder();
-        sb.AppendLine("These components will be REMOVED by the game when your map loads, because a " +
-                      "custom map is data and may not carry behaviour:");
+        sb.AppendLine("These scripts will be REMOVED by the game when your map loads, because a " +
+                      "custom map is data and may not carry behaviour. Unity's own components " +
+                      "(renderers, colliders, lights, audio, particles, animation and so on) are fine " +
+                      "and are not listed:");
         sb.AppendLine();
         foreach (KeyValuePair<string, int> kv in offenders)
             sb.AppendLine($"  • {kv.Key}  (x{kv.Value})");
@@ -383,6 +398,8 @@ public class MapExporter : EditorWindow
             if (assembly.StartsWith(denied, StringComparison.Ordinal))
                 return false;
 
+        if (AllowedEngineTypes.Contains(type.FullName))
+            return true;
         if (assembly == "UnityEngine" || assembly.StartsWith("UnityEngine.", StringComparison.Ordinal))
             return true;
         if (AllowedAssemblies.Contains(assembly))
