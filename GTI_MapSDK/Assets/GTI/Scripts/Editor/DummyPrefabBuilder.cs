@@ -44,6 +44,14 @@ public static class DummyPrefabBuilder
                 mk => { mk.kind = GTIMapMarker.Kind.CardboardBox; mk.boxVariant = GTIMapMarker.BoxVariant.Random; });
         Rebuild("Dummy_CardboardPallet", root => BuildCardboardPallet(root, m),
                 mk => mk.kind = GTIMapMarker.Kind.CardboardPallet);
+        Rebuild("Dummy_VendingMachine", root => BuildVendingMachine(root, m),
+                mk => mk.kind = GTIMapMarker.Kind.VendingMachine);
+        Rebuild("Dummy_ShoppingCart", root => BuildShoppingCart(root, m),
+                mk => mk.kind = GTIMapMarker.Kind.ShoppingCart);
+        Rebuild("Dummy_Trolley", root => BuildTrolley(root, m),
+                mk => mk.kind = GTIMapMarker.Kind.Trolley);
+        Rebuild("Dummy_ShoppingCartSpawner", root => BuildCartSpawner(root, m),
+                mk => mk.kind = GTIMapMarker.Kind.ShoppingCartSpawner);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -428,6 +436,95 @@ public static class DummyPrefabBuilder
         AddBoundsCollider(root);
     }
 
+    // ---- Vending machine -------------------------------------------------------
+    // VendingMachine.prefab: 1.21 m wide, 2.19 m tall, 0.68 m deep, pivot on the floor at the centre of
+    // the BACK face. The front (with the stock window) faces +Z. The glass case on the window stands
+    // 0.10 m proud of the front, and the item chute is at x 0.126, 0.40 m up.
+
+    private static void BuildVendingMachine(GameObject root, Mats m)
+    {
+        Transform t = root.transform;
+        Span(t, "Body", new Vector3(-0.603f, 0f, 0f), new Vector3(0.603f, 2.191f, 0.679f), m.Vending);
+        // The stock window (x -0.197 to 0.476, y 0.713 to 1.562) and the glass case standing off it.
+        Span(t, "Window", new Vector3(-0.197f, 0.713f, 0.679f), new Vector3(0.476f, 1.562f, 0.779f), m.Glass);
+        // Selection panel on the left of the window, and the dispenser slot at the bottom.
+        Span(t, "Keypad", new Vector3(-0.54f, 0.95f, 0.679f), new Vector3(-0.26f, 1.35f, 0.70f), m.Dark);
+        Span(t, "Chute", new Vector3(-0.05f, 0.30f, 0.679f), new Vector3(0.30f, 0.50f, 0.745f), m.Dark);
+        Span(t, "Sign", new Vector3(-0.50f, 1.75f, 0.679f), new Vector3(0.50f, 2.05f, 0.70f), m.Lamp);
+        AddBoundsCollider(root);
+    }
+
+    // ---- Shopping cart ---------------------------------------------------------
+    // ShoppingCart.prefab (the working cart): 0.84 m wide, 1.06 m tall, pivot on the floor under the
+    // rear wheels. It rolls toward +Z, the handle is at the -Z end. Dropped onto the floor at the marker.
+
+    private static void BuildShoppingCart(GameObject root, Mats m)
+    {
+        Transform t = root.transform;
+        Span(t, "Frame", new Vector3(-0.40f, 0.07f, -0.03f), new Vector3(0.40f, 0.20f, 1.06f), m.Cart);
+        Span(t, "Floor", new Vector3(-0.36f, 0.20f, -0.05f), new Vector3(0.36f, 0.24f, 1.05f), m.Cart);
+        Span(t, "Side_L", new Vector3(-0.38f, 0.24f, -0.07f), new Vector3(-0.35f, 1.05f, 1.05f), m.CartMesh);
+        Span(t, "Side_R", new Vector3(0.35f, 0.24f, -0.07f), new Vector3(0.38f, 1.05f, 1.05f), m.CartMesh);
+        Span(t, "Front", new Vector3(-0.36f, 0.24f, 1.02f), new Vector3(0.36f, 1.05f, 1.05f), m.CartMesh);
+        Span(t, "Back", new Vector3(-0.36f, 0.24f, -0.07f), new Vector3(0.36f, 0.60f, -0.04f), m.CartMesh);
+        // Push handle, reaching back past the basket.
+        Span(t, "Handle", new Vector3(-0.37f, 0.99f, -0.29f), new Vector3(0.37f, 1.126f, -0.20f), m.Cart);
+        Span(t, "Rail_L", new Vector3(-0.38f, 0.99f, -0.29f), new Vector3(-0.34f, 1.126f, 0.32f), m.Cart);
+        Span(t, "Rail_R", new Vector3(0.34f, 0.99f, -0.29f), new Vector3(0.38f, 1.126f, 0.32f), m.Cart);
+        // Rear wheels near the pivot, front wheels toward +Z.
+        foreach (float x in new[] { -0.38f, 0.38f })
+        {
+            WheelX(t, "Wheel_R" + (x < 0 ? "L" : "R"), new Vector3(x, 0.072f, -0.007f), 0.072f, 0.046f, m.Rubber);
+            WheelX(t, "Wheel_F" + (x < 0 ? "L" : "R"), new Vector3(x * 0.88f, 0.072f, 0.84f), 0.072f, 0.046f, m.Rubber);
+        }
+        AddBoundsCollider(root);
+    }
+
+    // ---- Trolley ---------------------------------------------------------------
+    // Trolley.prefab: a flat warehouse trolley, 0.86 m wide, 1.36 m long, 1.17 m tall. Pivot on the floor
+    // in the middle of the deck. The push handle is at -Z, so it rolls toward +Z. Slower than a cart,
+    // takes haul items, and nothing stops the load sliding off the deck.
+
+    private static void BuildTrolley(GameObject root, Mats m)
+    {
+        Transform t = root.transform;
+        Span(t, "Chassis", new Vector3(-0.35f, 0.08f, -0.58f), new Vector3(0.35f, 0.15f, 0.59f), m.Cart);
+        Span(t, "Deck", new Vector3(-0.429f, 0.15f, -0.66f), new Vector3(0.429f, 0.29f, 0.682f), m.Trolley);
+        foreach (float x in new[] { -0.30f, 0.30f })
+            foreach (float z in new[] { -0.50f, 0.50f })
+                WheelX(t, $"Caster_{(x < 0 ? "L" : "R")}{(z > 0 ? "F" : "B")}", new Vector3(x, 0.075f, z), 0.075f, 0.05f, m.Rubber);
+        // Push frame: two uprights, a mid bar and the top handle, all at the -Z end.
+        Span(t, "Upright_L", new Vector3(-0.40f, 0.29f, -0.64f), new Vector3(-0.35f, 1.17f, -0.57f), m.Trolley);
+        Span(t, "Upright_R", new Vector3(0.35f, 0.29f, -0.64f), new Vector3(0.40f, 1.17f, -0.57f), m.Trolley);
+        Span(t, "MidBar", new Vector3(-0.40f, 0.73f, -0.61f), new Vector3(0.40f, 0.87f, -0.57f), m.Trolley);
+        Span(t, "Handle", new Vector3(-0.40f, 1.02f, -0.68f), new Vector3(0.40f, 1.166f, -0.61f), m.Cart);
+        AddBoundsCollider(root);
+    }
+
+    // ---- Cart corral -----------------------------------------------------------
+    // ShoppingCartSpawner.prefab: a 2.4 m wide, 3.9 m long corral with two lanes either side of a middle
+    // divider. The pivot is at the closed back wall and the open mouth is at +Z (3.97 m out), so the
+    // arrow points out of the mouth. A stack of fake broken carts fills it; each round the game rolls
+    // up to two real carts into the two lanes near the mouth, mostly broken ones, so a working cart is
+    // a rare find. At most 4 working carts are handed out across the whole map.
+
+    private static void BuildCartSpawner(GameObject root, Mats m)
+    {
+        Transform t = root.transform;
+        // Base, three divider walls (the middle one splits the lanes), back wall and sign post.
+        Span(t, "Base", new Vector3(-1.20f, 0f, 0.08f), new Vector3(1.20f, 0.12f, 3.76f), m.Cart);
+        foreach (float x in new[] { -1.12f, 0.01f, 1.13f })
+            Span(t, "Divider", new Vector3(x - 0.065f, 0.12f, 0.09f), new Vector3(x + 0.065f, 0.94f, 3.97f), m.CartMesh);
+        Span(t, "BackWall", new Vector3(-1.18f, 0.12f, 0.09f), new Vector3(1.18f, 1.90f, 0.18f), m.CartMesh);
+        Span(t, "SignPost", new Vector3(-0.23f, 1.90f, 0.09f), new Vector3(0.23f, 3.04f, 0.19f), m.Cart);
+        AddBoundsCollider(root);
+
+        // Where the two spawned carts are set down: (0.513, 2.768) and (-0.538, 2.730), nose toward
+        // the back wall, handle toward the mouth. Drawn as a flat ghost so you keep the mouth clear.
+        foreach (float x in new[] { 0.513f, -0.538f })
+            Box(t, "Preview_CartLane", new Vector3(x, 0.02f, 2.37f), new Vector3(0.84f, 0.04f, 1.36f), m.ZoneField);
+    }
+
     // ---- Materials -------------------------------------------------------------
 
     private class Mats
@@ -461,6 +558,12 @@ public static class DummyPrefabBuilder
         public readonly Material Cardboard = Make("Dummy_Cardboard", new Color(0.72f, 0.54f, 0.33f), 0.1f);
         public readonly Material Tape = Make("Dummy_Tape", new Color(0.48f, 0.32f, 0.18f), 0.1f);
         public readonly Material Pallet = Make("Dummy_Pallet", new Color(0.22f, 0.32f, 0.50f), 0.1f);
+
+        // Vending machine and the cart family.
+        public readonly Material Vending = Make("Dummy_Vending", new Color(0.78f, 0.12f, 0.20f), 0.4f);
+        public readonly Material Cart = Make("Dummy_Cart", new Color(0.62f, 0.66f, 0.70f), 0.5f);
+        public readonly Material CartMesh = Make("Dummy_CartMesh", new Color(0.72f, 0.76f, 0.80f, 0.55f), 0.4f, null, true);
+        public readonly Material Trolley = Make("Dummy_Trolley", new Color(0.30f, 0.42f, 0.58f), 0.3f);
 
         private static Material Existing(string name)
         {

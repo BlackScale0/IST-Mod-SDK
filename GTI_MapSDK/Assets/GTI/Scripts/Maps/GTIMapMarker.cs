@@ -20,6 +20,10 @@ public class GTIMapMarker : MonoBehaviour
         StoreAlarm = 8,       // Dummy_StoreAlarm — anti-theft scanner gate for a shop doorway.
         CardboardBox = 9,     // Dummy_CardboardBox — carryable box that smashes into loot when thrown.
         CardboardPallet = 10, // Dummy_CardboardPallet — pallet of boxes, a two-player haul.
+        VendingMachine = 11,  // Dummy_VendingMachine — snack and gear machine players spend money at.
+        ShoppingCart = 12,    // Dummy_ShoppingCart — one working shopping cart, there from the round start.
+        Trolley = 13,         // Dummy_Trolley — one warehouse trolley (slower, takes haul items).
+        ShoppingCartSpawner = 14, // Dummy_ShoppingCartSpawner — cart corral that rolls a few carts each round.
     }
 
     /// <summary>Which dumpster prefab a <see cref="Kind.GarbageBin"/> marker becomes.</summary>
@@ -141,6 +145,10 @@ public class GTIMapMarker : MonoBehaviour
         new Color(0.65f, 0.40f, 0.95f, 1f), // StoreAlarm (Violet)
         new Color(0.80f, 0.60f, 0.35f, 1f), // CardboardBox (Tan)
         new Color(0.80f, 0.60f, 0.35f, 1f), // CardboardPallet (Tan)
+        new Color(0.90f, 0.25f, 0.35f, 1f), // VendingMachine (Crimson)
+        new Color(0.70f, 0.75f, 0.80f, 1f), // ShoppingCart (Steel)
+        new Color(0.45f, 0.60f, 0.75f, 1f), // Trolley (Slate blue)
+        new Color(0.70f, 0.75f, 0.80f, 1f), // ShoppingCartSpawner (Steel)
     };
 
     private void OnDrawGizmos()

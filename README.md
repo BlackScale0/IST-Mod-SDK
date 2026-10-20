@@ -312,6 +312,10 @@ Maps are built in the separate **GTI_MapSDK** Unity project, not the full game p
    | `Dummy_StoreAlarm` | A shop's anti-theft scanner gate. Put it in a shop doorway and walk through along Z. Carrying or throwing loot through the violet field rings the alarm and sends staff and security. It needs a **Store** NpcZone around it, and players can sneak up and disable it for a while. Note that its pivot is 1.78 m behind the two posts, so check the posts, not the origin, against the doorway |
    | `Dummy_CardboardBox` | A cardboard box players can pick up and throw. It smashes on a hard throw and pops out a random item or nothing. Pick one of the four real sizes with **Box Variant**, or leave it on Random. The box is laid flat on whatever is under the marker |
    | `Dummy_CardboardPallet` | A pallet of boxes. It is a two-player haul that smashes the same way |
+| `Dummy_VendingMachine` | A vending machine players spend their money at: pockets stock and backpacks. The front, with the stock window, faces +Z. It is dropped onto the floor under the marker, and NPCs path around it |
+| `Dummy_ShoppingCart` | One working shopping cart sitting there from the round start. The handle end is -Z, so the arrow points the way it rolls. Use this when you want carts in fixed spots |
+| `Dummy_Trolley` | A warehouse trolley: slower than a cart, takes haul items, and its load can slide off the deck. Same orientation as the cart |
+| `Dummy_ShoppingCartSpawner` | A cart corral. The pivot is at its closed back wall and the open mouth faces +Z. Each round the game rolls up to two real carts into its lanes, mostly broken ones, and no more than 4 working carts are handed out across the whole map. Use this for a rolled cart supply, or use the single cart and trolley markers for carts that are always there |
    | `Dummy_DetainedChair` | The chair an arrested player is sat in |
    | `Dummy_Computer` | The CCTV monitor desk |
    | `Dummy_FireAlarm` | A wall-mounted fire alarm pull switch |
